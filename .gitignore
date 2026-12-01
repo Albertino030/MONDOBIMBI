@@ -1,0 +1,57 @@
+.env
+backend/config.local.php
+node_modules/
+frontend/node_modules/
+
+# Configurations locales et secrets
+.env.*
+!.env.example
+backend/config.local.php
+backend/config.*.php
+**/secrets/
+**/*secret*
+**/*password*
+
+# DÃ©pendances
+node_modules/
+frontend/node_modules/
+
+# Sauvegardes et fichiers temporaires
+sauvegardes/
+*.sql
+*.sql.gz
+*.log
+*.tmp
+
+# Diagnostics locaux
+diagnostic_*.txt
+
+!backend/config.local.example.php
+
+# Fichiers générés et sauvegardes
+frontend/dist/
+*.bak
+*.sauvegarde
+
+# Scripts de diagnostic locaux
+/test-api.php
+/compter_donnees.php
+/verifier_*.php
+
+# Modules chauffeur vides non utilisés actuellement
+backend/routes/chauffeurs/historique.php
+backend/routes/chauffeurs/incidents.php
+backend/routes/chauffeurs/notifications.php
+
+# Scripts de diagnostic locaux
+/test-api.php
+/compter_donnees.php
+/verifier_*.php
+
+# Modules chauffeur vides non utilisés actuellement
+backend/routes/chauffeurs/historique.php
+backend/routes/chauffeurs/incidents.php
+backend/routes/chauffeurs/notifications.php
+
+# Script local de migration SQL
+/migrer.php

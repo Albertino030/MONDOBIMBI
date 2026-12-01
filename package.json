@@ -1,0 +1,16 @@
+{
+  "name": "mondobimbi-prisma-outils",
+  "private": true,
+  "description": "Prisma sert uniquement a documenter et visualiser la base MySQL. Le backend est en PHP.",
+  "scripts": {
+    "prisma:valider": "prisma validate",
+    "prisma:formater": "prisma format",
+    "prisma:visualiser": "prisma studio"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.3"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3"
+  }
+}

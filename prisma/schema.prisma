@@ -1,0 +1,471 @@
+// Description de la base MySQL "mondobimbi" (créée par backend/migrations/001_schema_complet.sql).
+// USAGE : documentation et visualisation (prisma studio). Le backend PHP n'utilise PAS Prisma.
+// NE PAS lancer "prisma migrate" ni "prisma db push" : le SQL reste la seule source de vérité.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum StatutActif {
+  actif
+  inactif
+}
+
+enum StatutCompte {
+  actif
+  inactif
+  suspendu
+}
+
+enum RoleUtilisateur {
+  administrateur
+  responsable_bus
+  receveur
+  chauffeur
+}
+
+enum EtatBus {
+  disponible
+  en_service
+  maintenance
+  hors_service
+}
+
+enum TypeTrajet {
+  aller
+  retour
+}
+
+enum StatutTrajet {
+  brouillon
+  actif
+  suspendu
+  termine
+}
+
+enum StatutInscription {
+  en_attente
+  validee
+  refusee
+}
+
+enum ModePaiement {
+  especes
+  mobile
+  banque
+  autre
+}
+
+enum StatutPaiement {
+  paye
+  partiel
+  annule
+}
+
+enum TypePresence {
+  montee
+  descente
+}
+
+enum ResultatPresence {
+  ok
+  doublon
+  incoherent
+  inconnu
+}
+
+enum StatutMaintenance {
+  demandee
+  en_cours
+  terminee
+}
+
+enum TypeIncident {
+  eleve
+  vehicule
+  materiel
+  retard
+  circulation
+  ecart
+  autre
+}
+
+enum Priorite {
+  basse
+  normale
+  haute
+  critique
+}
+
+enum StatutIncident {
+  ouvert
+  en_cours
+  resolu
+}
+
+model Quartier {
+  id     Int     @id @default(autoincrement())
+  nom    String  @unique @db.VarChar(120)
+  arrets Arret[]
+  eleves Eleve[]
+
+  @@map("quartiers")
+}
+
+model Chauffeur {
+  id           Int         @id @default(autoincrement())
+  nom          String      @db.VarChar(80)
+  prenom       String      @db.VarChar(80)
+  telephone    String?     @db.VarChar(30)
+  numeroPermis String?     @map("numero_permis") @db.VarChar(40)
+  statut       StatutActif @default(actif)
+  bus          Bus[]
+  trajets      Trajet[]
+
+  @@map("chauffeurs")
+}
+
+model Receveur {
+  id        Int         @id @default(autoincrement())
+  nom       String      @db.VarChar(80)
+  prenom    String      @db.VarChar(80)
+  telephone String?     @db.VarChar(30)
+  statut    StatutActif @default(actif)
+
+  @@map("receveurs")
+}
+
+model ResponsableBus {
+  id        Int         @id @default(autoincrement())
+  nom       String      @db.VarChar(80)
+  prenom    String      @db.VarChar(80)
+  telephone String?     @db.VarChar(30)
+  statut    StatutActif @default(actif)
+  bus       Bus[]
+  trajets   Trajet[]
+
+  @@map("responsables_bus")
+}
+
+model Bus {
+  id              Int                @id @default(autoincrement())
+  code            String             @unique @db.VarChar(20)
+  immatriculation String             @unique @db.VarChar(20)
+  capacite        Int
+  etat            EtatBus            @default(disponible)
+  chauffeurId     Int?               @map("chauffeur_id")
+  responsableId   Int?               @map("responsable_id")
+  gpsTokenHash    String?            @map("gps_token_hash") @db.Char(64)
+  chauffeur       Chauffeur?         @relation(fields: [chauffeurId], references: [id])
+  responsable     ResponsableBus?    @relation(fields: [responsableId], references: [id])
+  trajets         Trajet[]
+  presences       Presence[]
+  maintenances    Maintenance[]
+  controles       ControleMateriel[]
+  incidents       Incident[]
+  positions       PositionBus[]
+  alertes         AlerteTransport[]
+
+  @@map("bus")
+}
+
+model Arret {
+  id           Int           @id @default(autoincrement())
+  nom          String        @db.VarChar(120)
+  quartierId   Int?          @map("quartier_id")
+  latitude     Decimal?      @db.Decimal(10, 7)
+  longitude    Decimal?      @db.Decimal(10, 7)
+  quartier     Quartier?     @relation(fields: [quartierId], references: [id])
+  trajetArrets TrajetArret[]
+  eleves       Eleve[]
+
+  @@map("arrets")
+}
+
+model Trajet {
+  id               Int             @id @default(autoincrement())
+  nom              String          @db.VarChar(120)
+  type             TypeTrajet
+  depart           String?         @db.VarChar(150)
+  destination      String?         @db.VarChar(150)
+  busId            Int?            @map("bus_id")
+  chauffeurId      Int?            @map("chauffeur_id")
+  responsableBusId Int?            @map("responsable_bus_id")
+  heureDepart      DateTime?       @map("heure_depart") @db.Time(0)
+  heureArrivee     DateTime?       @map("heure_arrivee") @db.Time(0)
+  jours            String?         @db.VarChar(40)
+  statut           StatutTrajet    @default(brouillon)
+  bus              Bus?            @relation(fields: [busId], references: [id])
+  chauffeur        Chauffeur?      @relation(fields: [chauffeurId], references: [id])
+  responsableBus   ResponsableBus? @relation(fields: [responsableBusId], references: [id])
+  trajetArrets     TrajetArret[]
+  eleves           Eleve[]
+  incidents        Incident[]
+
+  @@map("trajets")
+}
+
+model TrajetArret {
+  trajetId    Int       @map("trajet_id")
+  arretId     Int       @map("arret_id")
+  ordre       Int
+  heurePrevue DateTime? @map("heure_prevue") @db.Time(0)
+  trajet      Trajet    @relation(fields: [trajetId], references: [id], onDelete: Cascade)
+  arret       Arret     @relation(fields: [arretId], references: [id])
+
+  @@id([trajetId, ordre])
+  @@map("trajet_arrets")
+}
+
+model Responsable {
+  id        Int                @id @default(autoincrement())
+  nom       String             @db.VarChar(80)
+  prenom    String             @db.VarChar(80)
+  telephone String?            @db.VarChar(30)
+  email     String?            @db.VarChar(190)
+  adresse   String?            @db.VarChar(255)
+  eleves    EleveResponsable[]
+
+  @@map("responsables")
+}
+
+model Eleve {
+  id            Int                    @id @default(autoincrement())
+  matricule     String                 @unique @db.VarChar(20)
+  nom           String                 @db.VarChar(80)
+  prenom        String                 @db.VarChar(80)
+  quartierId    Int?                   @map("quartier_id")
+  adresse       String?                @db.VarChar(255)
+  trajetId      Int?                   @map("trajet_id")
+  arretId       Int?                   @map("arret_id")
+  statut        StatutActif            @default(actif)
+  infosSecurite String?                @map("infos_securite") @db.VarChar(255)
+  quartier      Quartier?              @relation(fields: [quartierId], references: [id])
+  trajet        Trajet?                @relation(fields: [trajetId], references: [id])
+  arret         Arret?                 @relation(fields: [arretId], references: [id])
+  responsables  EleveResponsable[]
+  inscriptions  InscriptionTransport[]
+  paiements     Paiement[]
+  presences     Presence[]
+  incidents     Incident[]
+
+  @@index([nom])
+  @@map("eleves")
+}
+
+model EleveResponsable {
+  eleveId       Int         @map("eleve_id")
+  responsableId Int         @map("responsable_id")
+  lien          String?     @db.VarChar(40)
+  eleve         Eleve       @relation(fields: [eleveId], references: [id], onDelete: Cascade)
+  responsable   Responsable @relation(fields: [responsableId], references: [id], onDelete: Cascade)
+
+  @@id([eleveId, responsableId])
+  @@map("eleves_responsables")
+}
+
+model InscriptionTransport {
+  id              Int               @id @default(autoincrement())
+  eleveId         Int               @map("eleve_id")
+  anneeScolaire   String            @map("annee_scolaire") @db.VarChar(9)
+  statut          StatutInscription @default(en_attente)
+  dateInscription DateTime?         @map("date_inscription") @db.Date
+  eleve           Eleve             @relation(fields: [eleveId], references: [id])
+
+  @@unique([eleveId, anneeScolaire])
+  @@map("inscriptions_transport")
+}
+
+// Comptes de connexion, distincts des fiches (ficheId = id du chauffeur / receveur / responsable_bus)
+model Utilisateur {
+  id             Int                @id @default(autoincrement())
+  nom            String             @db.VarChar(120)
+  email          String             @unique @db.VarChar(190)
+  motDePasseHash String             @map("mot_de_passe_hash") @db.VarChar(255)
+  role           RoleUtilisateur
+  statut         StatutCompte       @default(actif)
+  ficheId        Int?               @map("fiche_id")
+  creeLe         DateTime?          @default(now()) @map("cree_le") @db.Timestamp(0)
+  paiements      Paiement[]
+  presences      Presence[]
+  controles      ControleMateriel[]
+  incidents      Incident[]
+  notifications  Notification[]
+
+  @@map("utilisateurs")
+}
+
+model Tarif {
+  id        Int      @id @default(autoincrement())
+  montant   Decimal  @db.Decimal(10, 2)
+  dateDebut DateTime @map("date_debut") @db.Date
+
+  @@index([dateDebut])
+  @@map("tarifs")
+}
+
+model Paiement {
+  id            Int            @id @default(autoincrement())
+  numeroRecu    String         @unique @map("numero_recu") @db.VarChar(30)
+  eleveId       Int            @map("eleve_id")
+  dateService   DateTime       @map("date_service") @db.Date
+  montant       Decimal        @db.Decimal(10, 2)
+  tarifApplique Decimal        @map("tarif_applique") @db.Decimal(10, 2)
+  mode          ModePaiement   @default(especes)
+  statut        StatutPaiement
+  utilisateurId Int            @map("utilisateur_id")
+  annuleMotif   String?        @map("annule_motif") @db.VarChar(255)
+  annulePar     Int?           @map("annule_par")
+  annuleLe      DateTime?      @map("annule_le") @db.DateTime(0)
+  creeLe        DateTime?      @default(now()) @map("cree_le") @db.Timestamp(0)
+  eleve         Eleve          @relation(fields: [eleveId], references: [id])
+  utilisateur   Utilisateur    @relation(fields: [utilisateurId], references: [id])
+
+  @@index([eleveId, dateService])
+  @@map("paiements")
+}
+
+model Presence {
+  id            Int              @id @default(autoincrement())
+  eleveId       Int?             @map("eleve_id")
+  matriculeLu   String?          @map("matricule_lu") @db.VarChar(40)
+  busId         Int              @map("bus_id")
+  trajetId      Int?             @map("trajet_id")
+  type          TypePresence
+  dateScan      DateTime         @map("date_scan") @db.Date
+  heureScan     DateTime         @map("heure_scan") @db.Time(0)
+  utilisateurId Int              @map("utilisateur_id")
+  resultat      ResultatPresence
+  eleve         Eleve?           @relation(fields: [eleveId], references: [id])
+  bus           Bus              @relation(fields: [busId], references: [id])
+  utilisateur   Utilisateur      @relation(fields: [utilisateurId], references: [id])
+
+  @@index([dateScan, busId])
+  @@index([eleveId, dateScan])
+  @@map("presences")
+}
+
+model Maintenance {
+  id          Int               @id @default(autoincrement())
+  busId       Int               @map("bus_id")
+  description String            @db.VarChar(500)
+  statut      StatutMaintenance @default(demandee)
+  dateDemande DateTime?         @map("date_demande") @db.Date
+  dateFin     DateTime?         @map("date_fin") @db.Date
+  responsable String?           @db.VarChar(120)
+  commentaire String?           @db.VarChar(500)
+  bus         Bus               @relation(fields: [busId], references: [id])
+
+  @@map("maintenances")
+}
+
+model ControleMateriel {
+  id            Int         @id @default(autoincrement())
+  busId         Int         @map("bus_id")
+  utilisateurId Int         @map("utilisateur_id")
+  dateControle  DateTime    @map("date_controle") @db.DateTime(0)
+  elements      String      @db.Text
+  anomalies     Int         @default(0)
+  bus           Bus         @relation(fields: [busId], references: [id])
+  utilisateur   Utilisateur @relation(fields: [utilisateurId], references: [id])
+
+  @@map("controles_materiel")
+}
+
+model Incident {
+  id            Int                  @id @default(autoincrement())
+  type          TypeIncident
+  busId         Int?                 @map("bus_id")
+  trajetId      Int?                 @map("trajet_id")
+  eleveId       Int?                 @map("eleve_id")
+  utilisateurId Int                  @map("utilisateur_id")
+  description   String               @db.Text
+  priorite      Priorite             @default(normale)
+  statut        StatutIncident       @default(ouvert)
+  creeLe        DateTime?            @default(now()) @map("cree_le") @db.Timestamp(0)
+  resoluLe      DateTime?            @map("resolu_le") @db.DateTime(0)
+  bus           Bus?                 @relation(fields: [busId], references: [id])
+  trajet        Trajet?              @relation(fields: [trajetId], references: [id])
+  eleve         Eleve?               @relation(fields: [eleveId], references: [id])
+  utilisateur   Utilisateur          @relation(fields: [utilisateurId], references: [id])
+  historique    IncidentHistorique[]
+
+  @@map("incidents")
+}
+
+model IncidentHistorique {
+  id            Int       @id @default(autoincrement())
+  incidentId    Int       @map("incident_id")
+  utilisateurId Int       @map("utilisateur_id")
+  statut        String    @db.VarChar(20)
+  commentaire   String?   @db.VarChar(500)
+  creeLe        DateTime? @default(now()) @map("cree_le") @db.Timestamp(0)
+  incident      Incident  @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@map("incident_historique")
+}
+
+model Notification {
+  id             Int         @id @default(autoincrement())
+  destinataireId Int         @map("destinataire_id")
+  titre          String      @db.VarChar(150)
+  message        String      @db.VarChar(500)
+  type           String      @default("info") @db.VarChar(30)
+  lu             Boolean     @default(false)
+  creeLe         DateTime?   @default(now()) @map("cree_le") @db.Timestamp(0)
+  destinataire   Utilisateur @relation(fields: [destinataireId], references: [id], onDelete: Cascade)
+
+  @@index([destinataireId, lu])
+  @@map("notifications")
+}
+
+model PositionBus {
+  id        BigInt    @id @default(autoincrement())
+  busId     Int       @map("bus_id")
+  latitude  Decimal   @db.Decimal(10, 7)
+  longitude Decimal   @db.Decimal(10, 7)
+  vitesse   Decimal?  @db.Decimal(6, 2)
+  recuLe    DateTime? @default(now()) @map("recu_le") @db.Timestamp(0)
+  bus       Bus       @relation(fields: [busId], references: [id])
+
+  @@index([busId, id])
+  @@map("positions_bus")
+}
+
+model AlerteTransport {
+  id       Int       @id @default(autoincrement())
+  busId    Int       @map("bus_id")
+  trajetId Int?      @map("trajet_id")
+  type     String    @db.VarChar(30)
+  message  String?   @db.VarChar(300)
+  creeLe   DateTime? @default(now()) @map("cree_le") @db.Timestamp(0)
+  bus      Bus       @relation(fields: [busId], references: [id])
+
+  @@map("alertes_transport")
+}
+
+model TentativeConnexion {
+  id            Int       @id @default(autoincrement())
+  email         String?   @db.VarChar(190)
+  ip            String?   @db.VarChar(45)
+  dateTentative DateTime? @default(now()) @map("date_tentative") @db.Timestamp(0)
+
+  @@index([email])
+  @@index([ip])
+  @@map("tentatives_connexion")
+}
+
+model JournalAudit {
+  id            Int       @id @default(autoincrement())
+  utilisateurId Int?      @map("utilisateur_id")
+  action        String    @db.VarChar(80)
+  detail        String?   @db.VarChar(255)
+  ip            String?   @db.VarChar(45)
+  dateAction    DateTime? @default(now()) @map("date_action") @db.Timestamp(0)
+
+  @@map("journal_audit")
+}
